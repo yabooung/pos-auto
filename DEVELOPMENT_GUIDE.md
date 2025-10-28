@@ -23,18 +23,21 @@
 ## 기술 스택
 
 ### Frontend
-- **Framework**: Next.js 14 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **State Management**: Zustand
+- **Framework**: Next.js 15.5.0 (App Router)
+- **Language**: TypeScript 5.9.2
+- **Styling**: Tailwind CSS 4.1.12
+- **State Management**: Zustand (예정)
 - **UI Components**: shadcn/ui
+- **Data Fetching**: React Query (예정)
+- **Form**: react-hook-form + Zod (예정)
 
 ### Backend
 - **API**: Next.js API Routes
-- **Database**: Supabase (PostgreSQL)
+- **Database**: PostgreSQL via Supabase
+- **ORM**: Drizzle ORM 0.44.4
 - **Authentication**: Kakao OAuth + Supabase Auth
 - **Storage**: Supabase Storage
-- **ORM**: Prisma
+- **Database Client**: postgres 3.4.7
 
 ### Mobile (Phase 2)
 - **Framework**: Flutter
@@ -50,41 +53,44 @@
 ## 프로젝트 구조
 
 ```
-pos-manager/
-├── src/
-│   ├── app/                    # Next.js App Router
-│   │   ├── (auth)/             # 인증 관련 페이지
-│   │   │   ├── login/
-│   │   │   └── register/
-│   │   ├── (dashboard)/        # 대시보드 레이아웃
-│   │   │   ├── events/         # 경기 일정
-│   │   │   ├── members/        # 회원 관리
-│   │   │   ├── records/        # 경기 기록
-│   │   │   ├── fees/           # 회비 관리
-│   │   │   └── stats/          # 통계
-│   │   ├── api/                # API Routes
-│   │   │   ├── auth/
-│   │   │   ├── events/
-│   │   │   ├── members/
-│   │   │   ├── records/
-│   │   │   └── fees/
-│   │   └── layout.tsx
-│   ├── components/             # 재사용 컴포넌트
-│   │   ├── ui/                # shadcn/ui 컴포넌트
+pos-auto/
+├── app/                        # Next.js App Router
+│   ├── (auth)/                # 인증 관련 페이지 (예정)
+│   │   ├── login/
+│   │   └── callback/
+│   ├── (dashboard)/           # 대시보드 레이아웃 (예정)
+│   │   ├── events/            # 경기 일정
+│   │   ├── members/           # 회원 관리
+│   │   ├── records/           # 경기 기록
+│   │   ├── fees/              # 회비 관리
+│   │   └── stats/             # 통계
+│   ├── api/                   # API Routes (예정)
+│   │   ├── auth/
 │   │   ├── events/
 │   │   ├── members/
-│   │   └── shared/
-│   ├── lib/                    # 유틸리티
-│   │   ├── supabase/          # Supabase 클라이언트
-│   │   ├── auth/              # 인증 헬퍼
-│   │   └── utils/
-│   ├── hooks/                  # Custom Hooks
-│   ├── types/                  # TypeScript 타입
-│   └── styles/                 # 글로벌 스타일
-├── prisma/
-│   └── schema.prisma           # 데이터베이스 스키마
-├── public/                     # 정적 파일
-└── tests/                      # 테스트 파일
+│   │   ├── records/
+│   │   └── fees/
+│   ├── page.tsx               # 랜딩 페이지 (완료)
+│   ├── layout.tsx             # 루트 레이아웃 (완료)
+│   └── globals.css            # 글로벌 스타일 (완료)
+├── components/                # 재사용 컴포넌트 (예정)
+│   ├── ui/                   # shadcn/ui 컴포넌트
+│   ├── events/
+│   ├── members/
+│   └── shared/
+├── lib/                       # 유틸리티
+│   ├── db/                   # 데이터베이스 (완료)
+│   │   ├── schema.ts         # Drizzle 스키마
+│   │   └── index.ts          # DB 연결
+│   ├── supabase/             # Supabase 클라이언트 (완료)
+│   │   ├── client.ts         # 브라우저 클라이언트
+│   │   └── server.ts         # 서버 클라이언트
+│   └── utils/                # 유틸리티 함수 (예정)
+├── hooks/                     # Custom Hooks (예정)
+├── types/                     # TypeScript 타입 (예정)
+├── drizzle.config.ts         # Drizzle 설정 (완료)
+├── public/                    # 정적 파일
+└── tests/                     # 테스트 파일 (예정)
 ```
 
 ## 데이터베이스 스키마
@@ -205,13 +211,16 @@ CREATE TABLE fee_payments (
 npx create-next-app@latest pos-manager --typescript --tailwind --app
 
 # 필수 패키지 설치
-npm install @supabase/supabase-js @supabase/auth-helpers-nextjs
-npm install prisma @prisma/client
+npm install @supabase/supabase-js @supabase/ssr
+npm install drizzle-orm postgres dotenv
 npm install zustand axios
 npm install @tanstack/react-query
-npm install react-hook-form zod
+npm install react-hook-form zod @hookform/resolvers
 npm install date-fns
 npm install recharts # 차트 라이브러리
+
+# 개발 도구 설치
+npm install -D drizzle-kit
 
 # shadcn/ui 설치
 npx shadcn-ui@latest init
@@ -654,6 +663,454 @@ VALUES ('events', 'events', true);
 - [ ] 접근성 개선
 - [ ] 테스트 코드 작성
 
+## 단계별 개발 순서 가이드
+
+이 섹션은 실제 개발을 진행할 때 따라야 할 구체적인 순서와 체크리스트를 제공합니다.
+
+### Week 1: 환경 설정 및 인증 시스템
+
+#### 1.1 데이터베이스 마이그레이션 (1일차)
+```bash
+# Drizzle 마이그레이션 생성
+npm run db:generate
+
+# Supabase에 스키마 적용
+npm run db:push
+
+# Drizzle Studio로 확인
+npm run db:studio
+```
+
+**체크리스트:**
+- [ ] Supabase 프로젝트 생성 완료
+- [ ] .env.local 파일 설정 완료
+- [ ] 모든 테이블 생성 확인 (members, events, event_attendance, records, dues, fee_payments)
+- [ ] 테이블 관계(FK) 확인
+
+#### 1.2 Kakao OAuth 설정 (2일차)
+1. Kakao Developers에서 애플리케이션 등록
+2. 리다이렉트 URI 설정
+3. 카카오 로그인 API 구현
+
+**구현 파일:**
+- `app/api/auth/kakao/route.ts` - 카카오 로그인 리다이렉트
+- `app/api/auth/callback/route.ts` - 카카오 콜백 처리
+- `app/api/auth/logout/route.ts` - 로그아웃
+- `app/api/auth/me/route.ts` - 현재 사용자 정보
+
+**체크리스트:**
+- [ ] Kakao Developers 앱 등록
+- [ ] 환경 변수 설정 (KAKAO_CLIENT_ID, KAKAO_CLIENT_SECRET)
+- [ ] 로그인 플로우 테스트
+- [ ] 세션 관리 구현
+- [ ] 로그아웃 기능 테스트
+
+#### 1.3 인증 미들웨어 (3일차)
+**구현 파일:**
+- `middleware.ts` - 인증 체크
+- `lib/auth/session.ts` - 세션 관리 유틸리티
+
+**체크리스트:**
+- [ ] 인증되지 않은 사용자 리다이렉트
+- [ ] 보호된 라우트 설정 (/api/*, /dashboard/*)
+- [ ] 관리자 권한 체크 유틸리티
+
+#### 1.4 기본 UI 컴포넌트 설치 (4일차)
+```bash
+npx shadcn-ui@latest add button card input label form select dialog
+npx shadcn-ui@latest add table dropdown-menu avatar badge
+```
+
+**구현 파일:**
+- `components/ui/*` - shadcn/ui 컴포넌트
+- `components/shared/Header.tsx` - 공통 헤더
+- `components/shared/Navigation.tsx` - 네비게이션
+
+**체크리스트:**
+- [ ] shadcn/ui 컴포넌트 설치
+- [ ] 공통 레이아웃 컴포넌트 작성
+- [ ] 반응형 네비게이션 구현
+
+#### 1.5 로그인/대시보드 페이지 (5일차)
+**구현 파일:**
+- `app/(auth)/login/page.tsx` - 로그인 페이지
+- `app/(dashboard)/layout.tsx` - 대시보드 레이아웃
+- `app/(dashboard)/page.tsx` - 대시보드 홈
+
+**체크리스트:**
+- [ ] 로그인 페이지 UI
+- [ ] 대시보드 레이아웃 (사이드바, 헤더)
+- [ ] 네비게이션 메뉴
+- [ ] 사용자 프로필 표시
+
+---
+
+### Week 2: 회원 관리
+
+#### 2.1 회원 목록 API (1일차)
+**구현 파일:**
+- `app/api/members/route.ts` - GET, POST
+- `types/member.ts` - Member 타입 정의
+
+**기능:**
+- GET: 회원 목록 조회 (페이지네이션, 검색, 필터)
+- POST: 새 회원 등록
+
+**체크리스트:**
+- [ ] GET /api/members 구현
+- [ ] 검색 기능 (이름, 이메일)
+- [ ] 필터링 (포지션, 활성 상태)
+- [ ] 페이지네이션 (limit, offset)
+
+#### 2.2 회원 상세 API (2일차)
+**구현 파일:**
+- `app/api/members/[id]/route.ts` - GET, PUT, DELETE
+
+**체크리스트:**
+- [ ] GET /api/members/:id 구현
+- [ ] PUT /api/members/:id 구현
+- [ ] DELETE /api/members/:id 구현 (soft delete)
+- [ ] 권한 체크 (본인 또는 관리자만)
+
+#### 2.3 회원 관리 페이지 (3-4일차)
+**구현 파일:**
+- `app/(dashboard)/members/page.tsx` - 회원 목록
+- `app/(dashboard)/members/[id]/page.tsx` - 회원 상세
+- `components/members/MemberList.tsx`
+- `components/members/MemberCard.tsx`
+- `components/members/MemberForm.tsx`
+
+**체크리스트:**
+- [ ] 회원 목록 테이블
+- [ ] 검색/필터 UI
+- [ ] 회원 상세 페이지
+- [ ] 회원 정보 수정 폼
+- [ ] 프로필 이미지 업로드
+
+#### 2.4 회원 통계 (5일차)
+**구현 파일:**
+- `components/members/MemberStats.tsx`
+
+**체크리스트:**
+- [ ] 총 회원 수
+- [ ] 활성/비활성 회원 수
+- [ ] 포지션별 분포 차트
+- [ ] 최근 가입 회원
+
+---
+
+### Week 3: 경기 일정 및 참석 관리
+
+#### 3.1 경기 일정 API (1-2일차)
+**구현 파일:**
+- `app/api/events/route.ts` - GET, POST
+- `app/api/events/[id]/route.ts` - GET, PUT, DELETE
+- `types/event.ts`
+
+**체크리스트:**
+- [ ] GET /api/events (목록, 필터링: 날짜 범위)
+- [ ] POST /api/events (경기 생성)
+- [ ] GET /api/events/:id (경기 상세)
+- [ ] PUT /api/events/:id (경기 수정)
+- [ ] DELETE /api/events/:id (경기 삭제)
+- [ ] 이미지 업로드 (Supabase Storage)
+
+#### 3.2 참석 관리 API (3일차)
+**구현 파일:**
+- `app/api/events/[id]/attendance/route.ts` - GET, PUT
+
+**체크리스트:**
+- [ ] GET /api/events/:id/attendance (참석 현황)
+- [ ] PUT /api/events/:id/attendance (참석 상태 변경)
+- [ ] 참석 상태: attending, absent, maybe, pending
+- [ ] 최대 인원 초과 체크
+
+#### 3.3 경기 일정 페이지 (4-5일차)
+**구현 파일:**
+- `app/(dashboard)/events/page.tsx` - 경기 목록
+- `app/(dashboard)/events/[id]/page.tsx` - 경기 상세
+- `app/(dashboard)/events/new/page.tsx` - 경기 생성
+- `components/events/EventList.tsx`
+- `components/events/EventCard.tsx`
+- `components/events/EventForm.tsx`
+- `components/events/AttendanceToggle.tsx`
+- `components/events/AttendanceList.tsx`
+
+**체크리스트:**
+- [ ] 달력 뷰 또는 리스트 뷰
+- [ ] 경기 생성 폼
+- [ ] 경기 상세 페이지
+- [ ] 참석 버튼 (참가/불참/미정)
+- [ ] 참석자 목록 표시
+- [ ] 날짜 필터링
+
+---
+
+### Week 4: 회비 관리
+
+#### 4.1 회비 청구 API (1-2일차)
+**구현 파일:**
+- `app/api/fees/dues/route.ts` - GET, POST
+- `app/api/fees/dues/[id]/route.ts` - GET, PUT, DELETE
+- `types/fee.ts`
+
+**체크리스트:**
+- [ ] POST /api/fees/dues (회비 청구 생성)
+- [ ] 회비 청구 시 모든 활성 회원에게 자동 생성
+- [ ] GET /api/fees/dues (회비 청구 목록)
+- [ ] 기간별 필터링 (monthly, quarterly, yearly)
+
+#### 4.2 납부 내역 API (3일차)
+**구현 파일:**
+- `app/api/fees/payments/route.ts` - GET
+- `app/api/fees/payments/[id]/route.ts` - GET, PUT
+
+**체크리스트:**
+- [ ] GET /api/fees/payments (납부 내역 조회)
+- [ ] 회원별, 기간별 필터링
+- [ ] PUT /api/fees/payments/:id (납부 상태 변경)
+- [ ] 납부 방법 기록
+
+#### 4.3 회비 관리 페이지 (4-5일차)
+**구현 파일:**
+- `app/(dashboard)/fees/page.tsx` - 회비 대시보드
+- `app/(dashboard)/fees/dues/page.tsx` - 회비 청구 목록
+- `app/(dashboard)/fees/payments/page.tsx` - 납부 내역
+- `components/fees/DueForm.tsx`
+- `components/fees/PaymentTable.tsx`
+- `components/fees/PaymentDashboard.tsx`
+
+**체크리스트:**
+- [ ] 회비 청구 생성 폼
+- [ ] 회비 청구 목록
+- [ ] 납부 현황 대시보드
+  - [ ] 총 청구액
+  - [ ] 납부 완료액
+  - [ ] 미납액
+  - [ ] 납부율
+- [ ] 회원별 납부 내역
+- [ ] 납부 상태 변경 (관리자)
+- [ ] 엑셀 다운로드
+
+---
+
+### Week 5: 경기 기록 시스템
+
+#### 5.1 경기 기록 API (1-2일차)
+**구현 파일:**
+- `app/api/events/[id]/records/route.ts` - GET, POST
+- `app/api/records/[id]/route.ts` - GET, PUT
+- `types/record.ts`
+
+**체크리스트:**
+- [ ] POST /api/events/:id/records (경기 기록 일괄 입력)
+- [ ] GET /api/events/:id/records (경기별 기록 조회)
+- [ ] PUT /api/records/:id (개별 기록 수정)
+- [ ] 검증 로직 (골 수, 어시스트 등)
+
+#### 5.2 경기 기록 입력 페이지 (3-4일차)
+**구현 파일:**
+- `app/(dashboard)/events/[id]/records/page.tsx`
+- `components/records/RecordForm.tsx`
+- `components/records/RecordTable.tsx`
+
+**체크리스트:**
+- [ ] 참석자 목록 기반 기록 입력
+- [ ] 각 항목별 입력 필드 (골, 어시스트, 슈팅 등)
+- [ ] 평점 입력 (0.0 ~ 10.0)
+- [ ] 실시간 통계 계산
+- [ ] 저장 및 수정 기능
+
+#### 5.3 개인 기록 페이지 (5일차)
+**구현 파일:**
+- `app/(dashboard)/members/[id]/records/page.tsx`
+- `components/members/RecordHistory.tsx`
+
+**체크리스트:**
+- [ ] 개인별 경기 기록 히스토리
+- [ ] 통산 기록 (총 골, 어시스트 등)
+- [ ] 평균 평점
+- [ ] 기록 차트 (시즌별, 월별)
+
+---
+
+### Week 6: 통계 및 대시보드
+
+#### 6.1 통계 API (1-2일차)
+**구현 파일:**
+- `app/api/stats/members/[id]/route.ts` - 회원별 통계
+- `app/api/stats/events/[id]/route.ts` - 경기별 통계
+- `app/api/stats/season/route.ts` - 시즌 통계
+
+**체크리스트:**
+- [ ] 회원별 통계 (총 경기, 골, 어시스트, 평점)
+- [ ] 경기별 통계 (참석률, 평균 평점, 득점왕 등)
+- [ ] 시즌 통계 (전체 집계)
+- [ ] 랭킹 시스템 (득점, 어시스트, 평점)
+
+#### 6.2 통계 대시보드 페이지 (3-5일차)
+**구현 파일:**
+- `app/(dashboard)/stats/page.tsx` - 통계 메인
+- `components/stats/StatCard.tsx`
+- `components/stats/RankingTable.tsx`
+- `components/stats/PerformanceChart.tsx`
+
+**체크리스트:**
+- [ ] 전체 통계 카드 (총 경기, 총 골, 평균 참석률)
+- [ ] 득점 랭킹 TOP 10
+- [ ] 어시스트 랭킹 TOP 10
+- [ ] 평점 랭킹 TOP 10
+- [ ] 월별 참석률 차트
+- [ ] 포지션별 통계
+- [ ] 기간 필터링
+
+---
+
+### Week 7-8: 추가 기능 및 최적화
+
+#### 7.1 알림 시스템 (2일)
+**구현 파일:**
+- `app/api/notifications/route.ts`
+- `components/shared/NotificationBell.tsx`
+
+**체크리스트:**
+- [ ] 경기 생성 시 알림
+- [ ] 회비 청구 시 알림
+- [ ] 경기 전날 리마인더
+- [ ] 실시간 알림 (Supabase Realtime)
+
+#### 7.2 이미지 업로드 (1일)
+**구현 파일:**
+- `lib/storage/upload.ts`
+- `components/shared/ImageUpload.tsx`
+
+**체크리스트:**
+- [ ] 경기 이미지 업로드
+- [ ] 프로필 이미지 업로드
+- [ ] 이미지 리사이징
+- [ ] CDN 설정
+
+#### 7.3 검색 및 필터링 개선 (2일)
+**체크리스트:**
+- [ ] 전역 검색 기능
+- [ ] 고급 필터링
+- [ ] 정렬 기능
+- [ ] URL 쿼리 파라미터 동기화
+
+#### 7.4 반응형 디자인 개선 (2일)
+**체크리스트:**
+- [ ] 모바일 UI 최적화
+- [ ] 태블릿 UI 최적화
+- [ ] 터치 제스처 지원
+- [ ] 다크 모드 지원
+
+#### 7.5 성능 최적화 (2일)
+**체크리스트:**
+- [ ] React Query로 캐싱 구현
+- [ ] 이미지 최적화 (Next.js Image)
+- [ ] 코드 스플리팅
+- [ ] API 응답 시간 최적화
+- [ ] 데이터베이스 인덱스 추가
+
+#### 7.6 보안 강화 (2일)
+**체크리스트:**
+- [ ] Supabase RLS 정책 설정
+- [ ] CSRF 보호
+- [ ] Rate Limiting 구현
+- [ ] 입력 데이터 검증 강화
+- [ ] XSS 방지
+
+#### 7.7 테스트 작성 (3일)
+**체크리스트:**
+- [ ] API 엔드포인트 단위 테스트
+- [ ] 컴포넌트 테스트
+- [ ] E2E 테스트 (Playwright)
+- [ ] 테스트 커버리지 80% 이상
+
+---
+
+## 개발 우선순위 가이드
+
+### 최우선 (Week 1-4)
+1. **인증 시스템** - 모든 기능의 기반
+2. **회원 관리** - 핵심 데이터
+3. **경기 일정 및 참석** - 주요 사용 케이스
+4. **회비 관리** - 운영의 핵심
+
+### 중요 (Week 5-6)
+5. **경기 기록** - 데이터 수집
+6. **통계 대시보드** - 가치 제공
+
+### 선택 (Week 7-8)
+7. **알림 시스템** - 사용자 경험 향상
+8. **고급 기능** - 추가 가치
+
+---
+
+## 일일 개발 체크리스트 템플릿
+
+### 개발 시작 전
+- [ ] git pull로 최신 코드 가져오기
+- [ ] 새 feature 브랜치 생성 (`git checkout -b feature/기능명`)
+- [ ] 개발 서버 실행 (`npm run dev`)
+- [ ] Drizzle Studio 실행 (`npm run db:studio`)
+
+### 개발 중
+- [ ] 기능 구현
+- [ ] TypeScript 타입 에러 없음
+- [ ] ESLint 경고 없음
+- [ ] 로컬에서 기능 테스트
+- [ ] 에러 핸들링 추가
+- [ ] 로딩 상태 추가
+
+### 개발 완료 후
+- [ ] 코드 리뷰 (self-review)
+- [ ] 불필요한 console.log 제거
+- [ ] 주석 추가 (복잡한 로직)
+- [ ] Git commit (`git commit -m "feat: 기능 설명"`)
+- [ ] Git push (`git push origin feature/기능명`)
+- [ ] PR 생성 (GitHub)
+
+---
+
+## 문제 해결 가이드
+
+### 자주 발생하는 이슈
+
+#### 1. Supabase 연결 오류
+```bash
+# .env.local 확인
+# Supabase URL과 Anon Key가 올바른지 확인
+# Supabase 프로젝트가 활성화되어 있는지 확인
+```
+
+#### 2. Drizzle 마이그레이션 오류
+```bash
+# 스키마 변경 후 재생성
+npm run db:generate
+npm run db:push
+
+# 또는 Drizzle Studio로 확인
+npm run db:studio
+```
+
+#### 3. 타입 에러
+```bash
+# 타입 체크
+npm run build
+
+# lib/db/schema.ts에서 타입 export 확인
+```
+
+#### 4. 인증 문제
+```bash
+# 쿠키 삭제
+# 브라우저 개발자 도구 > Application > Cookies
+
+# 세션 재생성
+# 로그아웃 후 재로그인
+```
+
 ## 테스트 전략
 
 ### 단위 테스트
@@ -736,11 +1193,21 @@ describe('Events Management', () => {
 
 ## 참고 자료
 
-- [Next.js Documentation](https://nextjs.org/docs)
+### 공식 문서
+- [Next.js 15 Documentation](https://nextjs.org/docs)
 - [Supabase Documentation](https://supabase.com/docs)
+- [Drizzle ORM Documentation](https://orm.drizzle.team/docs/overview)
 - [Kakao Developers](https://developers.kakao.com)
 - [shadcn/ui](https://ui.shadcn.com)
-- [Prisma Documentation](https://www.prisma.io/docs)
+- [TypeScript Documentation](https://www.typescriptlang.org/docs)
+- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
+
+### 유용한 리소스
+- [Drizzle Kit CLI](https://orm.drizzle.team/kit-docs/overview)
+- [Supabase Auth Helpers](https://supabase.com/docs/guides/auth/auth-helpers/nextjs)
+- [React Hook Form](https://react-hook-form.com)
+- [Zod Validation](https://zod.dev)
+- [TanStack Query (React Query)](https://tanstack.com/query/latest)
 
 ## 문의 및 지원
 
